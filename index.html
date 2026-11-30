@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="et">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arvamismäng</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #18233b;
+      background: #f3f6fc;
+    }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; }
+    main { width: min(100%, 540px); padding: 32px; border-radius: 24px; background: white; box-shadow: 0 18px 60px #24365b1a; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.4rem); }
+    .intro { margin: 0 0 24px; color: #60708c; }
+    .players { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 20px 0 24px; }
+    .player { padding: 16px; border: 1px solid #e2e8f2; border-radius: 16px; background: #f8faff; }
+    .player.active { border-color: #6578ef; box-shadow: 0 0 0 3px #6578ef1c; }
+    .player.done { opacity: .65; }
+    .player-name { font-weight: 700; }
+    .score { display: block; margin-top: 4px; color: #60708c; font-size: .95rem; }
+    .status { min-height: 52px; margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #f2f4ff; color: #3445aa; }
+    form { display: flex; gap: 10px; }
+    input { min-width: 0; flex: 1; padding: 13px 14px; border: 1px solid #cbd4e3; border-radius: 12px; font: inherit; }
+    input:focus { outline: 3px solid #6578ef33; border-color: #6578ef; }
+    .settings { margin: 20px 0; }
+    .settings label { display: block; margin-bottom: 7px; font-weight: 700; }
+    select { width: 100%; padding: 12px 14px; border: 1px solid #cbd4e3; border-radius: 12px; font: inherit; background: white; }
+    button { padding: 13px 18px; border: 0; border-radius: 12px; background: #5367e8; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #4054d2; }
+    button:disabled, input:disabled { cursor: not-allowed; opacity: .55; }
+    .secondary { margin-top: 18px; padding: 9px 12px; background: transparent; color: #596780; border: 1px solid #d7deea; }
+    .secondary:hover { background: #f5f7fb; }
+    @media (max-width: 420px) { main { padding: 23px; } .players { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Arvamismäng</h1>
+    <p class="intro">Vali vahemik ja arva ära salajane arv. Vale vastus vähendab skoori ühe võrra.</p>
+    <div class="settings">
+      <label for="max-number">Suurim võimalik arv</label>
+      <select id="max-number">
+        <option value="10">1–10</option>
+        <option value="20">1–20</option>
+        <option value="50">1–50</option>
+        <option value="100">1–100</option>
+      </select>
+    </div>
+    <section class="players" id="players" aria-label="Mängijate skoorid"></section>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <form id="guess-form">
+      <input id="guess" type="number" min="1" max="10" step="1" placeholder="Sinu arvamus (1–10)" required aria-label="Sinu arvamus">
+      <button id="submit" type="submit">Arva</button>
+    </form>
+    <button class="secondary" id="restart" type="button">Alusta uuesti</button>
+  </main>
+  <script>
+    const algsedMängijad = [
+      { nimi: "Mari", skoor: 0, valmis: false },
+      { nimi: "Jüri", skoor: 0, valmis: false },
+    ];
+    let mängijad = algsedMängijad.map(m => ({ ...m }));
+    let aktiivne = 0;
+    let salajaneArv = uusArv();
+
+    const playersEl = document.querySelector("#players");
+    const statusEl = document.querySelector("#status");
+    const form = document.querySelector("#guess-form");
+    const guessInput = document.querySelector("#guess");
+    const submitButton = document.querySelector("#submit");
+    const maxNumberSelect = document.querySelector("#max-number");
+
+    function maksimum() { return Number(maxNumberSelect.value); }
+    function uuendaVahemik() {
+      const max = maksimum();
+      guessInput.max = max;
+      guessInput.placeholder = `Sinu arvamus (1–${max})`;
+      guessInput.setAttribute("aria-label", `Sinu arvamus vahemikus 1–${max}`);
+      return max;
+    }
+    function uusArv() { return Math.floor(Math.random() * maksimum()) + 1; }
+
+    function kuva() {
+      playersEl.innerHTML = mängijad.map((m, i) => `
+        <div class="player ${i === aktiivne && !m.valmis ? "active" : ""} ${m.valmis ? "done" : ""}">
+          <span class="player-name">${m.nimi}${m.valmis ? " ✓" : ""}</span>
+          <span class="score">${m.skoor} punkti</span>
+        </div>`).join("");
+
+      const järgmine = mängijad.findIndex(m => !m.valmis);
+      if (järgmine === -1) {
+        statusEl.textContent = `Mäng läbi! Lõppskoorid: Mari ${mängijad[0].skoor}, Jüri ${mängijad[1].skoor}.`;
+        form.hidden = true;
+        return;
+      }
+      aktiivne = järgmine;
+      const m = mängijad[aktiivne];
+      statusEl.textContent = `${m.nimi}, arva ära arv vahemikus 1–${maksimum()}!`;
+      form.hidden = false;
+      guessInput.disabled = false;
+      submitButton.disabled = false;
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const arvamus = Number(guessInput.value);
+      if (!Number.isInteger(arvamus) || arvamus < 1 || arvamus > maksimum()) {
+        statusEl.textContent = `Sisesta täisarv vahemikus 1–${maksimum()}.`;
+        guessInput.focus();
+        return;
+      }
+
+      const mängija = mängijad[aktiivne];
+      if (arvamus === salajaneArv) {
+        mängija.skoor++;
+        mängija.valmis = true;
+        statusEl.textContent = `Õige! ${mängija.nimi} saab 1 punkti juurde.`;
+      } else {
+        mängija.skoor--;
+        statusEl.textContent = `Vale! ${mängija.nimi} skoor on nüüd ${mängija.skoor}. Proovi uuesti.`;
+      }
+      guessInput.value = "";
+      kuva();
+      if (!form.hidden) guessInput.focus();
+    });
+
+    document.querySelector("#restart").addEventListener("click", () => {
+      mängijad = algsedMängijad.map(m => ({ ...m }));
+      aktiivne = 0;
+      salajaneArv = uusArv();
+      guessInput.value = "";
+      kuva();
+      guessInput.focus();
+    });
+
+    maxNumberSelect.addEventListener("change", () => {
+      uuendaVahemik();
+      mängijad = mängijad.map(m => ({ ...m, valmis: false }));
+      aktiivne = 0;
+      salajaneArv = uusArv();
+      guessInput.value = "";
+      kuva();
+      guessInput.focus();
+    });
+
+    uuendaVahemik();
+    kuva();
+  </script>
+</body>
+</html>
