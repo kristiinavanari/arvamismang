@@ -65,7 +65,6 @@
     ];
     let mängijad = algsedMängijad.map(m => ({ ...m }));
     let aktiivne = 0;
-    let salajaneArv = uusArv();
 
     const playersEl = document.querySelector("#players");
     const statusEl = document.querySelector("#status");
@@ -73,6 +72,7 @@
     const guessInput = document.querySelector("#guess");
     const submitButton = document.querySelector("#submit");
     const maxNumberSelect = document.querySelector("#max-number");
+    let salajaneArv = uusArv();
 
     function maksimum() { return Number(maxNumberSelect.value); }
     function uuendaVahemik() {
